@@ -41,6 +41,8 @@ tags:
     description: Poetic form generation and rearrangement.
   - name: Operation
     description: Retrieval and preparation of external texts.
+  - name: Transcriptions
+    description: Speech-to-text uploads and live audio streaming on the dedicated transcription service.
   - name: MCP
     description: Model Context Protocol discovery and invocation.
 paths:
@@ -580,6 +582,88 @@ paths:
           $ref: "#/components/responses/TextResult"
         "400":
           $ref: "#/components/responses/BadRequest"
+  /v1/transcriptions:
+    servers:
+      - url: https://vosk.appliedpoetics.org
+        description: Dedicated transcription service
+      - url: http://localhost:8080
+        description: Local transcription service
+    post:
+      tags:
+        - Transcriptions
+      summary: Transcribe an uploaded WAV file
+      description: |
+        Accepts an uncompressed, mono, 16-bit PCM WAV file up to 25 MiB. This endpoint is served
+        directly by the dedicated transcription service; audio does not pass through the Rails API.
+        For live PCM streaming, connect to
+        `wss://vosk.appliedpoetics.org/v1/transcriptions/stream?sample_rate=16000`.
+        The [AsyncAPI document](https://vosk.appliedpoetics.org/asyncapi.json) describes the complete
+        WebSocket protocol.
+      operationId: transcription_create
+      parameters:
+        - name: X-API-Key
+          in: header
+          required: false
+          description: Required only when the transcription service has an API key configured.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - audio
+              properties:
+                audio:
+                  type: string
+                  format: binary
+                  description: Uncompressed, mono, 16-bit PCM WAV audio; maximum 25 MiB.
+      responses:
+        "200":
+          description: The complete transcription and available word-level timing data.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TranscriptionResult"
+              example:
+                text: hello world
+                words:
+                  - word: hello
+                    start: 0.0
+                    end: 0.5
+                    confidence: 0.98
+                  - word: world
+                    start: 0.5
+                    end: 1.0
+                    confidence: 0.97
+        "400":
+          description: The upload is not a valid, supported WAV file.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TranscriptionError"
+              example:
+                detail: Audio must be an uncompressed, mono, 16-bit PCM WAV file.
+        "401":
+          description: The configured API key is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TranscriptionError"
+              example:
+                detail: Missing or invalid API key.
+        "413":
+          description: The upload exceeds the 25 MiB default limit.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TranscriptionError"
+              example:
+                detail: Audio exceeds the 26214400-byte upload limit.
+        "422":
+          description: The multipart audio field is missing or malformed.
   /v1/mcp:
     post:
       summary: MCP JSON-RPC endpoint
@@ -1110,6 +1194,50 @@ components:
         result:
           type: string
           description: The transformed or retrieved text. Newline-separated output is encoded as \n in JSON.
+    TranscriptionWord:
+      type: object
+      required:
+        - word
+        - start
+        - end
+        - confidence
+      properties:
+        word:
+          type: string
+        start:
+          type: number
+          minimum: 0
+          description: Word start time in seconds.
+        end:
+          type: number
+          minimum: 0
+          description: Word end time in seconds.
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+    TranscriptionResult:
+      type: object
+      required:
+        - text
+        - words
+      properties:
+        text:
+          type: string
+          description: The complete transcription.
+        words:
+          type: array
+          description: Word-level timing and confidence data when supplied by the model.
+          items:
+            $ref: "#/components/schemas/TranscriptionWord"
+    TranscriptionError:
+      type: object
+      required:
+        - detail
+      properties:
+        detail:
+          type: string
+          description: A description of the transcription request error.
     Error:
       type: object
       required:
