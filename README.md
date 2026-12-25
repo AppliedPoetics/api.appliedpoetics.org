@@ -23,6 +23,7 @@ The application serves both a REST API and an MCP (Model Context Protocol) serve
     - [Pop](#pop)
     - [Algorithmic](#algorithmic)
     - [Formic](#formic)
+    - [Operation](#operation)
   - [Error Handling](#error-handling)
 - [MCP Server](#mcp-server)
   - [Supported Methods](#supported-methods)
@@ -61,6 +62,10 @@ The application runs on port 3000 internally and is exposed on port 443 via `app
 ## REST API
 
 All REST endpoints are prefixed with `/v1/:category/:method` and accept `POST` requests with form-encoded or JSON body parameters.
+
+**Interactive documentation:** [https://api.appliedpoetics.org](https://api.appliedpoetics.org)
+
+Although the server uses a dynamic route, the [OpenAPI specification](swagger/v1/swagger.yaml) lists every concrete endpoint separately. The interactive documentation therefore shows the exact parameters, constraints, and request example for each method rather than one combined request schema.
 
 ### Authentication
 
@@ -284,6 +289,25 @@ Poetic form generation and rearrangement.
 ```bash
 curl -X POST https://api.appliedpoetics.org/v1/formic/sestina \
   -d 'text=mountain river valley canyon desert plain'
+```
+
+---
+
+#### Operation
+
+Retrieval and preparation of external texts. These endpoints make requests to external services.
+
+| Method | Description | Parameters |
+|--------|-------------|------------|
+| `gutenberg` | Downloads a Project Gutenberg text and strips its standard header and footer | `url` |
+| `wikipedia` | Returns the plain-text extract of an English Wikipedia article | `title` |
+
+**Example — Wikipedia:**
+
+```bash
+curl -X POST https://api.appliedpoetics.org/v1/operation/wikipedia \
+  -H "Content-Type: application/json" \
+  -d '{"title":"Oulipo"}'
 ```
 
 ---

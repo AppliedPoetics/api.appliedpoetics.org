@@ -1,10 +1,17 @@
 openapi: 3.0.1
 info:
   title: Applied Poetics API
-  description: |
-    A RESTful API for applying literary and linguistic constraints to text.
-    Categories include syntax, grammar, oulipean constraints, numerology, pop culture,
-    algorithmic transformations, poetic forms, and external data operations.
+  description: >-
+    A REST API for applying literary and linguistic constraints to text.
+
+
+    The server routes requests dynamically by category and method, but this document lists every
+    concrete operation separately so its parameters and examples are unambiguous. All text
+    operations accept JSON and form-encoded request bodies and return a JSON object with a string
+    result.
+
+
+    The MCP endpoint exposes the same operations through JSON-RPC tool discovery and invocation.
   version: 1.0.0
   contact:
     name: Applied Poetics
@@ -12,141 +19,567 @@ info:
   license:
     name: MIT
     url: https://opensource.org/licenses/MIT
-
 servers:
   - url: https://api.appliedpoetics.org
     description: Production server
   - url: http://localhost:3000
     description: Development server
-
+tags:
+  - name: Syntax
+    description: Textual analysis and structural pattern matching.
+  - name: Grammar
+    description: Punctuation, quotation, and grammatical analysis.
+  - name: Oulipean
+    description: Literary constraints inspired by Ouvroir de littérature potentielle (Oulipo).
+  - name: Numerology
+    description: Number-based text selection and calculation.
+  - name: Pop
+    description: Topical and real-world-data-driven text selection.
+  - name: Algorithmic
+    description: Computational and distance-based text processing.
+  - name: Formic
+    description: Poetic form generation and rearrangement.
+  - name: Operation
+    description: Retrieval and preparation of external texts.
+  - name: MCP
+    description: Model Context Protocol discovery and invocation.
 paths:
-  /v1/{category}/{method}:
+  /v1/syntax/concordance:
     post:
-      summary: Apply a text constraint
-      description: |
-        Applies the specified constraint method within a category to the provided text.
-        Each category contains multiple methods with their own parameter requirements.
       tags:
-        - Constraints
-      parameters:
-        - name: category
-          in: path
-          required: true
-          schema:
-            type: string
-            enum:
-              - syntax
-              - grammar
-              - oulipean
-              - numerology
-              - pop
-              - algorithmic
-              - formic
-              - operation
-          description: The constraint category
-        - name: method
-          in: path
-          required: true
-          schema:
-            type: string
-          description: The specific constraint method to apply
+        - Syntax
+      summary: Find a word with its surrounding context
+      description: Returns one line for every exact, case-insensitive match, including the requested
+        number of words on either side.
+      operationId: syntax_concordance
       requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                text:
-                  type: string
-                  description: The text to process (required by most constraint methods)
-                word:
-                  type: string
-                  description: Target word (for concordance)
-                context:
-                  type: integer
-                  description: Number of surrounding words to include (for concordance)
-                punctuation:
-                  type: string
-                  description: Punctuation delimiter to filter by (for isolator)
-                tag:
-                  type: string
-                  description: Part of speech tag, e.g. nouns, verbs, adjectives, adverbs (for parts_of_speech)
-                letters:
-                  type: string
-                  description: Letters to include/exclude (for lipogram, tautogram, belle_absente, beau_presente, univocalism)
-                order:
-                  type: string
-                  enum: [asc, desc]
-                  description: Sort order by word length (for snowball)
-                n:
-                  type: integer
-                  description: Numeric parameter — every nth word or target word length (for nth, length)
-                birthdate:
-                  type: string
-                  description: Date in DD-MM-YYYY format (for birthday)
-                phone:
-                  type: string
-                  description: 7-digit phone number (for phonewords)
-                distance:
-                  type: integer
-                  description: Maximum Levenshtein edit distance (for levenshtein)
-                image:
-                  type: string
-                  description: Image URL, data URL, or uploaded image file — PNG, JPEG, GIF, WebP, or BMP (for color_field)
-                mode:
-                  type: string
-                  enum: [sentences, letters, anagrams, list]
-                  description: Processing mode (for color_field)
-                order:
-                  type: integer
-                  description: Markov chain state size in characters (for markov)
-                length:
-                  type: integer
-                  description: Maximum characters to generate (for markov)
-                url:
-                  type: string
-                  format: uri
-                  description: Project Gutenberg text URL (for operation/gutenberg)
-                title:
-                  type: string
-                  description: Wikipedia article title (for operation/wikipedia)
+        $ref: "#/components/requestBodies/syntax_concordanceRequest"
       responses:
-        '200':
-          description: Successfully processed text
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  result:
-                    type: string
-                    description: The transformed text
-              example:
-                result: "quick brown fox"
-        '400':
-          description: Bad request — missing or invalid parameters
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  error:
-                    type: string
-              example:
-                error: "param is missing or the value is empty: word"
-        '404':
-          description: Unknown category or method
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  error:
-                    type: string
-              example:
-                error: "uninitialized constant Foo"
-
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /v1/syntax/abecedarian:
+    post:
+      tags:
+        - Syntax
+      summary: Select words in alphabetical first-letter order
+      description: Searches each line for words beginning with successive letters from A through Z, then
+        starts again at A.
+      operationId: syntax_abecedarian
+      requestBody:
+        $ref: "#/components/requestBodies/syntax_abecedarianRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /v1/syntax/abcquence:
+    post:
+      tags:
+        - Syntax
+      summary: Select words whose letters are alphabetical
+      description: Keeps words whose letters are already in nondecreasing alphabetical order. Non-letter
+        characters are ignored when checking order.
+      operationId: syntax_abcquence
+      requestBody:
+        $ref: "#/components/requestBodies/syntax_abcquenceRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /v1/syntax/chain_reaction:
+    post:
+      tags:
+        - Syntax
+      summary: Link words by their last and first letters
+      description: Starts with the first word on each line, then repeatedly selects an unused word
+        beginning with the previous word's final letter.
+      operationId: syntax_chain_reaction
+      requestBody:
+        $ref: "#/components/requestBodies/syntax_chain_reactionRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /v1/syntax/anagram:
+    post:
+      tags:
+        - Syntax
+      summary: Replace words with dictionary anagrams
+      description: Replaces words longer than two letters with a different English dictionary anagram when
+        one exists. Capitalization and surrounding punctuation are preserved.
+      operationId: syntax_anagram
+      requestBody:
+        $ref: "#/components/requestBodies/syntax_anagramRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /v1/syntax/alternator:
+    post:
+      tags:
+        - Syntax
+      summary: Select words with alternating vowels and consonants
+      description: Keeps words of at least two letters in which every adjacent pair alternates between a
+        vowel and a consonant.
+      operationId: syntax_alternator
+      requestBody:
+        $ref: "#/components/requestBodies/syntax_alternatorRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /v1/syntax/hexwords:
+    post:
+      tags:
+        - Syntax
+      summary: Translate words into hexadecimal-style spellings
+      description: Keeps existing hexadecimal words and converts other words when every character has a
+        leetspeak hexadecimal mapping; unmappable words are omitted.
+      operationId: syntax_hexwords
+      requestBody:
+        $ref: "#/components/requestBodies/syntax_hexwordsRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /v1/grammar/punctuator:
+    post:
+      tags:
+        - Grammar
+      summary: Extract punctuation
+      description: Replaces every non-punctuation character with a space while retaining punctuation and
+        line breaks.
+      operationId: grammar_punctuator
+      requestBody:
+        $ref: "#/components/requestBodies/grammar_punctuatorRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /v1/grammar/isolator:
+    post:
+      tags:
+        - Grammar
+      summary: Filter fragments by ending punctuation
+      description: Selects text fragments according to their ending punctuation.
+      operationId: grammar_isolator
+      requestBody:
+        $ref: "#/components/requestBodies/grammar_isolatorRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /v1/grammar/quotations:
+    post:
+      tags:
+        - Grammar
+      summary: Extract double-quoted text
+      description: Returns the contents of each pair of straight double quotes, separated by spaces.
+      operationId: grammar_quotations
+      requestBody:
+        $ref: "#/components/requestBodies/grammar_quotationsRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /v1/grammar/parts_of_speech:
+    post:
+      tags:
+        - Grammar
+      summary: Extract words by grammatical category
+      description: Tags each line as English text and returns words or phrases in the requested
+        grammatical category.
+      operationId: grammar_parts_of_speech
+      requestBody:
+        $ref: "#/components/requestBodies/grammar_parts_of_speechRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /v1/oulipean/lipogram:
+    post:
+      tags:
+        - Oulipean
+      summary: Exclude words containing letters
+      description: Removes every word containing at least one of the supplied characters, case-insensitively.
+      operationId: oulipean_lipogram
+      requestBody:
+        $ref: "#/components/requestBodies/oulipean_lipogramRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /v1/oulipean/tautogram:
+    post:
+      tags:
+        - Oulipean
+      summary: Select words containing letters
+      description: Keeps every word containing at least one of the supplied characters, case-insensitively.
+      operationId: oulipean_tautogram
+      requestBody:
+        $ref: "#/components/requestBodies/oulipean_tautogramRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /v1/oulipean/homoconsonantism:
+    post:
+      tags:
+        - Oulipean
+      summary: Exclude words containing vowels
+      description: Removes words containing A, E, I, O, or U, case-insensitively.
+      operationId: oulipean_homoconsonantism
+      requestBody:
+        $ref: "#/components/requestBodies/oulipean_homoconsonantismRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /v1/oulipean/fibonacci:
+    post:
+      tags:
+        - Oulipean
+      summary: Select words at Fibonacci positions
+      description: Selects words at one-based positions 1, 1, 2, 3, 5, 8, and so on. The first word
+        therefore appears twice.
+      operationId: oulipean_fibonacci
+      requestBody:
+        $ref: "#/components/requestBodies/oulipean_fibonacciRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /v1/oulipean/prisoner:
+    post:
+      tags:
+        - Oulipean
+      summary: Apply the prisoner constraint
+      description: Removes words containing tall or descending letters and digits; the excluded characters
+        are b, d, f, g, h, j, k, l, p, q, t, y, and 0–9.
+      operationId: oulipean_prisoner
+      requestBody:
+        $ref: "#/components/requestBodies/oulipean_prisonerRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /v1/oulipean/belle_absente:
+    post:
+      tags:
+        - Oulipean
+      summary: Apply the belle absente constraint
+      description: A lipogram variant that removes words containing any supplied character.
+      operationId: oulipean_belle_absente
+      requestBody:
+        $ref: "#/components/requestBodies/oulipean_belle_absenteRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /v1/oulipean/beau_presente:
+    post:
+      tags:
+        - Oulipean
+      summary: Apply the beau présente constraint
+      description: Keeps only words for which every character belongs to the supplied set of letters.
+      operationId: oulipean_beau_presente
+      requestBody:
+        $ref: "#/components/requestBodies/oulipean_beau_presenteRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /v1/oulipean/univocalism:
+    post:
+      tags:
+        - Oulipean
+      summary: Keep text using one vowel
+      description: Removes words containing vowels other than the selected vowel. The first supplied
+        character determines that vowel.
+      operationId: oulipean_univocalism
+      requestBody:
+        $ref: "#/components/requestBodies/oulipean_univocalismRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /v1/oulipean/snowball:
+    post:
+      tags:
+        - Oulipean
+      summary: Sort words into a snowball
+      description: Sorts cleaned words by length and returns one word per line with its length in brackets.
+      operationId: oulipean_snowball
+      requestBody:
+        $ref: "#/components/requestBodies/oulipean_snowballRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /v1/numerology/nth:
+    post:
+      tags:
+        - Numerology
+      summary: Select every nth word
+      operationId: numerology_nth
+      requestBody:
+        $ref: "#/components/requestBodies/numerology_nthRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /v1/numerology/pithon:
+    post:
+      tags:
+        - Numerology
+      summary: Calculate pi from word count
+      description: Counts all words and returns pi rounded to that many digits after the decimal point.
+        Empty input returns 3.
+      operationId: numerology_pithon
+      requestBody:
+        $ref: "#/components/requestBodies/numerology_pithonRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /v1/numerology/length:
+    post:
+      tags:
+        - Numerology
+      summary: Select words by length
+      operationId: numerology_length
+      requestBody:
+        $ref: "#/components/requestBodies/numerology_lengthRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /v1/numerology/birthday:
+    post:
+      tags:
+        - Numerology
+      summary: Select words using birthdate digits
+      description: Uses the eight DD-MM-YYYY digits cyclically as offsets and returns one selected word
+        per input word.
+      operationId: numerology_birthday
+      requestBody:
+        $ref: "#/components/requestBodies/numerology_birthdayRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /v1/numerology/phonewords:
+    post:
+      tags:
+        - Numerology
+      summary: Select words spellable on a phone keypad
+      description: Keeps words whose letters can all be entered using the supplied seven telephone digits.
+        Digits 0 and 1 contribute no letters.
+      operationId: numerology_phonewords
+      requestBody:
+        $ref: "#/components/requestBodies/numerology_phonewordsRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /v1/pop/powerball:
+    post:
+      tags:
+        - Pop
+      summary: Select words using Powerball numbers
+      description: Fetches the latest New York Powerball winning numbers and uses them cyclically as word
+        offsets. This operation calls an external service and its output changes with the latest
+        drawing.
+      operationId: pop_powerball
+      requestBody:
+        $ref: "#/components/requestBodies/pop_powerballRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /v1/pop/weatherizer:
+    post:
+      tags:
+        - Pop
+      summary: Select sentences containing weather terms
+      operationId: pop_weatherizer
+      requestBody:
+        $ref: "#/components/requestBodies/pop_weatherizerRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /v1/pop/colorizer:
+    post:
+      tags:
+        - Pop
+      summary: Select sentences containing color names
+      operationId: pop_colorizer
+      requestBody:
+        $ref: "#/components/requestBodies/pop_colorizerRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /v1/pop/sartorializer:
+    post:
+      tags:
+        - Pop
+      summary: Select sentences containing fashion terms
+      operationId: pop_sartorializer
+      requestBody:
+        $ref: "#/components/requestBodies/pop_sartorializerRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /v1/algorithmic/levenshtein:
+    post:
+      tags:
+        - Algorithmic
+      summary: Find word pairs within an edit distance
+      description: Compares unique words case-insensitively and returns each qualifying pair on its own line.
+      operationId: algorithmic_levenshtein
+      requestBody:
+        $ref: "#/components/requestBodies/algorithmic_levenshteinRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /v1/algorithmic/color_field:
+    post:
+      tags:
+        - Algorithmic
+      summary: Use image colors to filter text
+      description: Samples the image, maps sampled pixels to their nearest CSS color names, and applies
+        those names using the selected mode. In list mode, returns the color names themselves and
+        ignores text.
+      operationId: algorithmic_color_field
+      requestBody:
+        $ref: "#/components/requestBodies/algorithmic_color_fieldRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /v1/algorithmic/markov:
+    post:
+      tags:
+        - Algorithmic
+      summary: Generate text with a Markov chain
+      description: Builds a character-level Markov model and samples an initial state and subsequent
+        characters. Responses are nondeterministic; order and length are optional.
+      operationId: algorithmic_markov
+      requestBody:
+        $ref: "#/components/requestBodies/algorithmic_markovRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /v1/formic/sestina:
+    post:
+      tags:
+        - Formic
+      summary: Arrange end-words as a sestina
+      description: Arranges exactly six end-words into six stanzas and a three-line envoi using the
+        traditional retrogradatio cruciata pattern.
+      operationId: formic_sestina
+      requestBody:
+        $ref: "#/components/requestBodies/formic_sestinaRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /v1/formic/triolet:
+    post:
+      tags:
+        - Formic
+      summary: Arrange lines as a triolet
+      description: Arranges the first five input lines into an eight-line triolet.
+      operationId: formic_triolet
+      requestBody:
+        $ref: "#/components/requestBodies/formic_trioletRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /v1/formic/pantoum:
+    post:
+      tags:
+        - Formic
+      summary: Arrange lines as a pantoum
+      description: Arranges an even number of input lines into linked four-line stanzas.
+      operationId: formic_pantoum
+      requestBody:
+        $ref: "#/components/requestBodies/formic_pantoumRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /v1/operation/gutenberg:
+    post:
+      tags:
+        - Operation
+      summary: Download a Project Gutenberg text
+      description: Downloads a plain-text ebook and removes the Project Gutenberg header and footer when
+        their standard markers are present. This operation calls an external service.
+      operationId: operation_gutenberg
+      requestBody:
+        $ref: "#/components/requestBodies/operation_gutenbergRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /v1/operation/wikipedia:
+    post:
+      tags:
+        - Operation
+      summary: Retrieve a Wikipedia article extract
+      description: Returns the plain-text extract of an English Wikipedia article, following redirects.
+        This operation calls an external service.
+      operationId: operation_wikipedia
+      requestBody:
+        $ref: "#/components/requestBodies/operation_wikipediaRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/TextResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
   /v1/mcp:
     post:
       summary: MCP JSON-RPC endpoint
@@ -168,7 +601,8 @@ paths:
               properties:
                 jsonrpc:
                   type: string
-                  enum: ['2.0']
+                  enum:
+                    - "2.0"
                 id:
                   oneOf:
                     - type: string
@@ -188,21 +622,21 @@ paths:
               Initialize:
                 summary: Initialize MCP connection
                 value:
-                  jsonrpc: '2.0'
+                  jsonrpc: "2.0"
                   id: 1
                   method: initialize
                   params: {}
               ToolsList:
                 summary: List available tools
                 value:
-                  jsonrpc: '2.0'
+                  jsonrpc: "2.0"
                   id: 2
                   method: tools/list
                   params: {}
               ToolsCall:
                 summary: Call a tool
                 value:
-                  jsonrpc: '2.0'
+                  jsonrpc: "2.0"
                   id: 3
                   method: tools/call
                   params:
@@ -212,20 +646,20 @@ paths:
               ResourcesList:
                 summary: List available resources
                 value:
-                  jsonrpc: '2.0'
+                  jsonrpc: "2.0"
                   id: 4
                   method: resources/list
                   params: {}
               ResourcesRead:
                 summary: Read a resource
                 value:
-                  jsonrpc: '2.0'
+                  jsonrpc: "2.0"
                   id: 5
                   method: resources/read
                   params:
                     uri: data://colors.txt
       responses:
-        '200':
+        "200":
           description: JSON-RPC response
           content:
             application/json:
@@ -234,7 +668,8 @@ paths:
                 properties:
                   jsonrpc:
                     type: string
-                    enum: ['2.0']
+                    enum:
+                      - "2.0"
                   id:
                     oneOf:
                       - type: string
@@ -255,10 +690,10 @@ paths:
                 InitializeSuccess:
                   summary: Successful initialization
                   value:
-                    jsonrpc: '2.0'
+                    jsonrpc: "2.0"
                     id: 1
                     result:
-                      protocolVersion: '2024-11-05'
+                      protocolVersion: 2024-11-05
                       capabilities:
                         tools:
                           listChanged: false
@@ -272,7 +707,7 @@ paths:
                 ToolsListSuccess:
                   summary: Tool listing
                   value:
-                    jsonrpc: '2.0'
+                    jsonrpc: "2.0"
                     id: 2
                     result:
                       tools:
@@ -299,27 +734,27 @@ paths:
                 ToolCallSuccess:
                   summary: Tool invocation result
                   value:
-                    jsonrpc: '2.0'
+                    jsonrpc: "2.0"
                     id: 3
                     result:
                       content:
                         - type: text
-                          text: '3.14'
+                          text: "3.14"
                       isError: false
                 ToolCallError:
                   summary: Tool invocation error
                   value:
-                    jsonrpc: '2.0'
+                    jsonrpc: "2.0"
                     id: 4
                     result:
                       content:
                         - type: text
-                          text: 'param is missing or the value is empty: n'
+                          text: "param is missing or the value is empty: n"
                       isError: true
                 ParseError:
                   summary: Invalid JSON request
                   value:
-                    jsonrpc: '2.0'
+                    jsonrpc: "2.0"
                     id: null
                     error:
                       code: -32700
@@ -327,12 +762,12 @@ paths:
                 MethodNotFound:
                   summary: Unknown method
                   value:
-                    jsonrpc: '2.0'
+                    jsonrpc: "2.0"
                     id: 5
                     error:
                       code: -32601
-                      message: 'Method not found: unknown/method'
-        '400':
+                      message: "Method not found: unknown/method"
+        "400":
           description: Bad request (invalid JSON)
           content:
             application/json:
@@ -352,8 +787,825 @@ paths:
                       message:
                         type: string
               example:
-                jsonrpc: '2.0'
+                jsonrpc: "2.0"
                 id: null
                 error:
                   code: -32700
                   message: Parse error
+components:
+  schemas:
+    TextRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          description: The text to process. Most filters preserve input line breaks.
+      required:
+        - text
+    ConcordanceRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          description: The text to search.
+        word:
+          type: string
+          description: The case-insensitive target word.
+        context:
+          type: integer
+          description: The number of words to include on each side of every match.
+          minimum: 0
+      required:
+        - text
+        - word
+        - context
+    IsolatorRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          description: The text to process.
+        punctuation:
+          type: string
+          description: The ending punctuation used to select fragments.
+          example: "!"
+      required:
+        - text
+        - punctuation
+    PartsOfSpeechRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          description: The text to process.
+        tag:
+          type: string
+          description: The grammatical category to extract.
+          enum:
+            - adjectives
+            - adverbs
+            - base_present_verbs
+            - comparative_adjectives
+            - conjunctions
+            - gerund_verbs
+            - infinitive_verbs
+            - interrogatives
+            - max_noun_phrases
+            - noun_phrases
+            - nouns
+            - passive_verbs
+            - past_tense_verbs
+            - present_verbs
+            - proper_nouns
+            - question_parts
+            - superlative_adjectives
+            - verbs
+            - words
+      required:
+        - text
+        - tag
+    ExcludeLettersRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          description: The text to process.
+        letters:
+          type: string
+          description: Characters to exclude. A word is removed if it contains any of them.
+      required:
+        - text
+        - letters
+    IncludeLettersRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          description: The text to process.
+        letters:
+          type: string
+          description: Characters to include. A word is selected if it contains any of them.
+      required:
+        - text
+        - letters
+    BeauPresenteRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          description: The text to process.
+        letters:
+          type: string
+          description: The complete set of letters allowed in a selected word.
+      required:
+        - text
+        - letters
+    UnivocalismRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          description: The text to process.
+        letters:
+          type: string
+          description: The vowel to preserve; the first supplied character is used.
+          enum:
+            - a
+            - e
+            - i
+            - o
+            - u
+      required:
+        - text
+        - letters
+    SnowballRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          description: The text to process.
+        order:
+          type: string
+          description: Sort direction by word length.
+          enum:
+            - asc
+            - desc
+      required:
+        - text
+        - order
+    NthRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          description: The text to process.
+        n:
+          type: integer
+          description: Select every nth word, counting from 1.
+          minimum: 1
+      required:
+        - text
+        - n
+    LengthRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          description: The text to process.
+        n:
+          type: integer
+          description: The exact word length to select, including punctuation attached to a word.
+          minimum: 1
+      required:
+        - text
+        - n
+    BirthdayRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          description: The text to process.
+        birthdate:
+          type: string
+          description: Birthdate in DD-MM-YYYY format. Its digits determine successive word offsets.
+          pattern: ^\d{2}-\d{2}-\d{4}$
+          example: 14-03-1985
+      required:
+        - text
+        - birthdate
+    PhoneRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          description: The text to process.
+        phone:
+          type: string
+          description: Seven telephone digits whose keypad letters define the allowed alphabet.
+          pattern: ^\d{7}$
+          example: "2223333"
+      required:
+        - text
+        - phone
+    LevenshteinRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          description: The text to process.
+        distance:
+          type: integer
+          description: Maximum case-insensitive Levenshtein edit distance between two words.
+          minimum: 0
+      required:
+        - text
+        - distance
+    ColorFieldRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          description: Optional text to filter. Not used when mode is list.
+        image:
+          type: string
+          description: A public HTTP/HTTPS image URL or a base64 data:image/... URL. PNG, JPEG, GIF, WebP, and
+            BMP are supported; maximum size is 10 MB.
+        mode:
+          type: string
+          description: How the nearest CSS color names extracted from the image are used.
+          enum:
+            - sentences
+            - letters
+            - anagrams
+            - list
+      required:
+        - image
+        - mode
+    ColorFieldUploadRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          description: Optional text to filter. Not used when mode is list.
+        image:
+          type: string
+          description: An uploaded PNG, JPEG, GIF, WebP, or BMP image; maximum size is 10 MB.
+          format: binary
+        mode:
+          type: string
+          description: How the nearest CSS color names extracted from the image are used.
+          enum:
+            - sentences
+            - letters
+            - anagrams
+            - list
+      required:
+        - image
+        - mode
+    MarkovRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          description: Source text used to build the character-level Markov model.
+        order:
+          type: integer
+          description: Number of characters in each state.
+          minimum: 1
+          default: 2
+        length:
+          type: integer
+          description: Maximum number of characters to append to the sampled initial state.
+          minimum: 0
+          default: 50
+      required:
+        - text
+    SestinaRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          description: Exactly six end-words, supplied either as six words or as six or more lines whose last
+            words are used.
+      required:
+        - text
+    TrioletRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          description: At least five newline-separated lines; only the first five are arranged.
+      required:
+        - text
+    PantoumRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          description: An even number of newline-separated lines, with a minimum of four.
+      required:
+        - text
+    GutenbergRequest:
+      type: object
+      properties:
+        url:
+          type: string
+          description: URL of a Project Gutenberg plain-text ebook.
+          format: uri
+      required:
+        - url
+    WikipediaRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          description: Title of the English Wikipedia article to retrieve.
+      required:
+        - title
+    TextResult:
+      type: object
+      required:
+        - result
+      properties:
+        result:
+          type: string
+          description: The transformed or retrieved text. Newline-separated output is encoded as \n in JSON.
+    Error:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          description: A description of the request error.
+  requestBodies:
+    syntax_concordanceRequest:
+      description: Arguments for find a word with its surrounding context.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ConcordanceRequest"
+          example:
+            text: the quick brown fox jumps over the lazy dog
+            word: fox
+            context: 1
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/ConcordanceRequest"
+    syntax_abecedarianRequest:
+      description: Arguments for select words in alphabetical first-letter order.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/TextRequest"
+          example:
+            text: apple banana cherry date
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/TextRequest"
+    syntax_abcquenceRequest:
+      description: Arguments for select words whose letters are alphabetical.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/TextRequest"
+          example:
+            text: almost bent choir dazzle empty
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/TextRequest"
+    syntax_chain_reactionRequest:
+      description: Arguments for link words by their last and first letters.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/TextRequest"
+          example:
+            text: cat tree eagle ant
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/TextRequest"
+    syntax_anagramRequest:
+      description: Arguments for replace words with dictionary anagrams.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/TextRequest"
+          example:
+            text: listen to the cats
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/TextRequest"
+    syntax_alternatorRequest:
+      description: Arguments for select words with alternating vowels and consonants.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/TextRequest"
+          example:
+            text: banana radar level civic test
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/TextRequest"
+    syntax_hexwordsRequest:
+      description: Arguments for translate words into hexadecimal-style spellings.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/TextRequest"
+          example:
+            text: face cafe dead beef
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/TextRequest"
+    grammar_punctuatorRequest:
+      description: Arguments for extract punctuation.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/TextRequest"
+          example:
+            text: Hello, world! How are you?
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/TextRequest"
+    grammar_isolatorRequest:
+      description: Arguments for filter fragments by ending punctuation.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/IsolatorRequest"
+          example:
+            text: Hello! How are you? Goodbye!
+            punctuation: "!"
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/IsolatorRequest"
+    grammar_quotationsRequest:
+      description: Arguments for extract double-quoted text.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/TextRequest"
+          example:
+            text: She said "hello" and then "goodbye".
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/TextRequest"
+    grammar_parts_of_speechRequest:
+      description: Arguments for extract words by grammatical category.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/PartsOfSpeechRequest"
+          example:
+            text: The quick brown fox jumps.
+            tag: nouns
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/PartsOfSpeechRequest"
+    oulipean_lipogramRequest:
+      description: Arguments for exclude words containing letters.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ExcludeLettersRequest"
+          example:
+            text: the quick brown fox
+            letters: e
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/ExcludeLettersRequest"
+    oulipean_tautogramRequest:
+      description: Arguments for select words containing letters.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/IncludeLettersRequest"
+          example:
+            text: apple banana cherry date
+            letters: a
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/IncludeLettersRequest"
+    oulipean_homoconsonantismRequest:
+      description: Arguments for exclude words containing vowels.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/TextRequest"
+          example:
+            text: the sky is blue
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/TextRequest"
+    oulipean_fibonacciRequest:
+      description: Arguments for select words at Fibonacci positions.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/TextRequest"
+          example:
+            text: one two three four five six seven eight
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/TextRequest"
+    oulipean_prisonerRequest:
+      description: Arguments for apply the prisoner constraint.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/TextRequest"
+          example:
+            text: a big cat can see
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/TextRequest"
+    oulipean_belle_absenteRequest:
+      description: Arguments for apply the belle absente constraint.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ExcludeLettersRequest"
+          example:
+            text: Gerald was a kind brown duck who liked quick reflections by the sky
+            letters: aeiou
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/ExcludeLettersRequest"
+    oulipean_beau_presenteRequest:
+      description: Arguments for apply the beau présente constraint.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/BeauPresenteRequest"
+          example:
+            text: A B C D
+            letters: abc
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/BeauPresenteRequest"
+    oulipean_univocalismRequest:
+      description: Arguments for keep text using one vowel.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/UnivocalismRequest"
+          example:
+            text: This is a test of poetry
+            letters: o
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/UnivocalismRequest"
+    oulipean_snowballRequest:
+      description: Arguments for sort words into a snowball.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/SnowballRequest"
+          example:
+            text: a be cat deer
+            order: asc
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/SnowballRequest"
+    numerology_nthRequest:
+      description: Arguments for select every nth word.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/NthRequest"
+          example:
+            text: one two three four five six
+            n: 2
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/NthRequest"
+    numerology_pithonRequest:
+      description: Arguments for calculate pi from word count.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/TextRequest"
+          example:
+            text: one two three four five
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/TextRequest"
+    numerology_lengthRequest:
+      description: Arguments for select words by length.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/LengthRequest"
+          example:
+            text: The quick brown fox jumps over the lazy dog
+            n: 3
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/LengthRequest"
+    numerology_birthdayRequest:
+      description: Arguments for select words using birthdate digits.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/BirthdayRequest"
+          example:
+            text: alpha bravo charlie delta echo foxtrot golf hotel india juliet
+            birthdate: 14-03-1985
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/BirthdayRequest"
+    numerology_phonewordsRequest:
+      description: Arguments for select words spellable on a phone keypad.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/PhoneRequest"
+          example:
+            text: bad bed cab fed dad ace face
+            phone: "2223333"
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/PhoneRequest"
+    pop_powerballRequest:
+      description: Arguments for select words using Powerball numbers.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/TextRequest"
+          example:
+            text: one two three four five
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/TextRequest"
+    pop_weatherizerRequest:
+      description: Arguments for select sentences containing weather terms.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/TextRequest"
+          example:
+            text: The sun is shining. I walked to the store. A storm is coming.
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/TextRequest"
+    pop_colorizerRequest:
+      description: Arguments for select sentences containing color names.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/TextRequest"
+          example:
+            text: The sky was blue. I walked to the store. The leaves turned crimson.
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/TextRequest"
+    pop_sartorializerRequest:
+      description: Arguments for select sentences containing fashion terms.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/TextRequest"
+          example:
+            text: She wore a silk dress. The weather was nice. He had on leather boots.
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/TextRequest"
+    algorithmic_levenshteinRequest:
+      description: Arguments for find word pairs within an edit distance.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/LevenshteinRequest"
+          example:
+            text: cat bat dog cut
+            distance: 1
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/LevenshteinRequest"
+    algorithmic_color_fieldRequest:
+      description: Arguments for use image colors to filter text.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ColorFieldRequest"
+          example:
+            text: The sky is blue. A red apple fell.
+            image: https://example.com/image.png
+            mode: sentences
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/ColorFieldRequest"
+        multipart/form-data:
+          schema:
+            $ref: "#/components/schemas/ColorFieldUploadRequest"
+    algorithmic_markovRequest:
+      description: Arguments for generate text with a Markov chain.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/MarkovRequest"
+          example:
+            text: the quick brown fox jumps over the lazy dog
+            order: 2
+            length: 50
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/MarkovRequest"
+    formic_sestinaRequest:
+      description: Arguments for arrange end-words as a sestina.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/SestinaRequest"
+          example:
+            text: mountain river valley canyon desert plain
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/SestinaRequest"
+    formic_trioletRequest:
+      description: Arguments for arrange lines as a triolet.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/TrioletRequest"
+          example:
+            text: |-
+              First line
+              Second line
+              Third line
+              Fourth line
+              Fifth line
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/TrioletRequest"
+    formic_pantoumRequest:
+      description: Arguments for arrange lines as a pantoum.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/PantoumRequest"
+          example:
+            text: |-
+              First line
+              Second line
+              Third line
+              Fourth line
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/PantoumRequest"
+    operation_gutenbergRequest:
+      description: Arguments for download a Project Gutenberg text.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/GutenbergRequest"
+          example:
+            url: https://www.gutenberg.org/cache/epub/1342/pg1342.txt
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/GutenbergRequest"
+    operation_wikipediaRequest:
+      description: Arguments for retrieve a Wikipedia article extract.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/WikipediaRequest"
+          example:
+            title: Oulipo
+        application/x-www-form-urlencoded:
+          schema:
+            $ref: "#/components/schemas/WikipediaRequest"
+  responses:
+    TextResult:
+      description: The operation completed successfully.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/TextResult"
+    BadRequest:
+      description: A required parameter is missing.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: "key not found: :text"
