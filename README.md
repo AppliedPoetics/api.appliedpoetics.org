@@ -15,6 +15,7 @@ The application serves both a REST API and an MCP (Model Context Protocol) serve
   - [Authentication](#authentication)
   - [Request Format](#request-format)
   - [Response Format](#response-format)
+  - [Audio Transcription](#audio-transcription)
   - [Categories](#categories)
     - [Syntax](#syntax)
     - [Grammar](#grammar)
@@ -100,6 +101,53 @@ Error responses return HTTP 400 Bad Request with an `error` message:
   "error": "param is missing or the value is empty or invalid: word"
 }
 ```
+
+---
+
+### Audio Transcription
+
+Speech-to-text is a top-level capability rather than a text constraint. Uploads and live streams are served directly by the dedicated transcription service, so audio does not pass through the Rails process or MCP endpoint.
+
+#### Upload a WAV file
+
+```bash
+curl -X POST https://vosk.appliedpoetics.org/v1/transcriptions \
+  -F "audio=@speech.wav;type=audio/wav"
+```
+
+The `audio` multipart field accepts an uncompressed, mono, 16-bit PCM WAV file up to 25 MiB. Successful responses contain the full transcript and any available word timing and confidence data:
+
+```json
+{
+  "text": "hello world",
+  "words": [
+    {"word": "hello", "start": 0.0, "end": 0.5, "confidence": 0.98},
+    {"word": "world", "start": 0.5, "end": 1.0, "confidence": 0.97}
+  ]
+}
+```
+
+Invalid WAV input returns `400`, an invalid configured API key returns `401`, and oversized audio returns `413`.
+
+#### Stream live audio
+
+Connect to:
+
+```text
+wss://vosk.appliedpoetics.org/v1/transcriptions/stream?sample_rate=16000
+```
+
+Wait for the `ready` message, then send binary WebSocket frames containing raw, mono, signed 16-bit little-endian PCM (`pcm_s16le`) at the negotiated sample rate. Do not send a WAV header. The default sample rate is 16000 Hz; rates from 8000 through 48000 Hz are supported by default.
+
+The service returns JSON `partial` and `final` messages. Partial text is replaceable; append finalized segments. When recording is complete, send the text frame `eof`, consume the last `final` message, and allow the server to close normally.
+
+```json
+{"type":"partial","text":"words recognized so far"}
+{"type":"final","text":"a finalized segment","words":[]}
+{"type":"error","detail":"Audio must contain complete 16-bit PCM samples."}
+```
+
+Streams have configurable aggregate-byte, per-frame, idle-time, duration, and concurrency limits. The [AsyncAPI document](https://vosk.appliedpoetics.org/asyncapi.json) is the authoritative machine-readable streaming contract. See the [transcription service README](https://github.com/AppliedPoetics/vosk.appliedpoetics.org#live-websocket-transcription) for client examples and configuration.
 
 ---
 
@@ -505,7 +553,7 @@ bin/rails test
 
 ## Privacy Policy
 
-Applied Poetics does not store, sell, or share the text submitted through this API. Inputs are processed ephemerally in memory and discarded immediately after a response is returned. Server logs are retained for no more than 30 days for operational monitoring and abuse prevention.
+Applied Poetics does not store, sell, or share the text submitted through this API. Inputs are processed ephemerally in memory and discarded immediately after a response is returned. Audio submitted to the dedicated transcription service is also ephemeral: streams remain in memory and uploads use temporary files that are discarded after processing. Audio and transcripts are not written to application logs. Server logs are retained for no more than 30 days for operational monitoring and abuse prevention.
 
 For the full policy, see [PRIVACY.md](PRIVACY.md).
 
