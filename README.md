@@ -537,7 +537,10 @@ test/
 ### Running Tests
 
 ```bash
-# Run all tests
+# Run the complete CI suite locally: style, refreshed security audits, and tests
+bin/ci
+
+# Run all tests only
 bin/rails test
 
 # Run a specific test file
@@ -548,6 +551,8 @@ bin/rails test test/controllers/v1/mcp_controller_test.rb
 bin/rails test
 # Coverage report: coverage/index.html
 ```
+
+`bin/ci` refreshes the Ruby advisory database before auditing dependencies. On GitHub, pull requests use dependency review to block only newly introduced vulnerable dependencies. The full lockfile audit also runs on `main` and nightly so newly published advisories are detected without blocking unrelated pull requests.
 
 ---
 
